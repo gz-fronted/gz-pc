@@ -1,9 +1,11 @@
 import {
   configureGzFetch,
   createGzFetch,
+  GzDebugFeedbackProvider,
   GzFetchFeedbackProvider,
   GzFetchUnauthorizedModal,
   gzFetch,
+  reportDebugError,
 } from '@gz-fronted/gz-pc/fetch';
 import { useRequest } from '@gz-fronted/gz-pc/hooks';
 import {
@@ -18,7 +20,9 @@ if (
   typeof configureGzFetch !== 'function' ||
   typeof GzFetchFeedbackProvider !== 'function' ||
   typeof GzFetchUnauthorizedModal !== 'function' ||
+  typeof GzDebugFeedbackProvider !== 'function' ||
   typeof gzFetch !== 'function' ||
+  typeof reportDebugError !== 'function' ||
   typeof useRequest !== 'function' ||
   typeof formatDate !== 'function' ||
   typeof objectToQuery !== 'function' ||
@@ -37,7 +41,9 @@ if (
   typeof fetchCjs.configureGzFetch !== 'function' ||
   typeof fetchCjs.GzFetchFeedbackProvider !== 'function' ||
   typeof fetchCjs.GzFetchUnauthorizedModal !== 'function' ||
+  typeof fetchCjs.GzDebugFeedbackProvider !== 'function' ||
   typeof fetchCjs.gzFetch !== 'function' ||
+  typeof fetchCjs.reportDebugError !== 'function' ||
   typeof hooksCjs.useRequest !== 'function' ||
   typeof utilsCjs.formatDate !== 'function' ||
   typeof utilsCjs.objectToQuery !== 'function' ||

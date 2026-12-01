@@ -1,40 +1,14 @@
-import { message } from 'gz-ui-web';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  type FC,
-  type PropsWithChildren,
-} from 'react';
+import type { FC, PropsWithChildren } from 'react';
 
-import { registerFeedbackHost } from './feedback';
-import GzFetchUnauthorizedModal from './GzFetchUnauthorizedModal';
+import { GzDebugFeedbackProvider } from './feedback';
+import GzFetchUnauthorizedModalContent from './GzFetchUnauthorizedModalContent';
 
-const GzFetchFeedbackProvider: FC<PropsWithChildren> = ({ children }) => {
-  const hostIdRef = useRef<symbol | undefined>(undefined);
-  hostIdRef.current ??= Symbol('gz-fetch-feedback-host');
-  const hostId = hostIdRef.current;
-  const [messageApi, messageContextHolder] = message.useMessage();
-  const showErrorMessage = useCallback(
-    (content: string): void => {
-      void messageApi.error(content);
-    },
-    [messageApi],
-  );
-
-  useEffect(
-    () => registerFeedbackHost(hostId, { showErrorMessage }),
-    [hostId, showErrorMessage],
-  );
-
-  return (
-    <>
-      {messageContextHolder}
-      <GzFetchUnauthorizedModal />
-      {children}
-    </>
-  );
-};
+const GzFetchFeedbackProvider: FC<PropsWithChildren> = ({ children }) => (
+  <GzDebugFeedbackProvider>
+    <GzFetchUnauthorizedModalContent />
+    {children}
+  </GzDebugFeedbackProvider>
+);
 
 GzFetchFeedbackProvider.displayName = 'GzFetchFeedbackProvider';
 

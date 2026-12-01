@@ -137,7 +137,7 @@ function gzFetch<TResponse, TRequestParams = unknown>(
 | `paramsInUrl`      | `boolean`                              | 否   | 仅 DELETE 生效；为 `true` 时参数放入 Query |
 | `headers`          | `Record<string, string>`               | 否   | 本次请求附加的请求头                       |
 | `timeout`          | `number`                               | 否   | 本次请求超时时间，单位毫秒；优先于实例配置 |
-| `showErrorMessage` | `boolean`                              | 否   | 是否调用 gz-ui-web 的 `message.error`      |
+| `showErrorMessage` | `boolean`                              | 否   | 是否显示普通错误提示或 Debug 抽屉          |
 | `skipAuth`         | `boolean`                              | 否   | 为 `true` 时跳过 Token 注入                |
 | `responseType`     | `'json' \| 'blob' \| 'text'`           | 否   | 响应数据类型，默认 `json`                  |
 | `signal`           | `AbortSignal`                          | 否   | 取消请求的标准 AbortSignal                 |
@@ -296,8 +296,10 @@ configureGzFetch({
 
 ## 错误提示
 
-HTTP 非 `2xx` 时仅尝试读取响应体的 `msg`。没有有效 `msg` 时使用默认文案，最终
-抛出 `GzFetchError`。
+HTTP 错误按 `msg`、`message` 的顺序取第一个含非空白字符的字符串，均无有效值时显示
+“请求失败，请稍后重试”。普通提示、Debug 抽屉标题和抛出的 `GzFetchError.message`
+共用该文案。`error.status` 是 HTTP 状态码，完整响应体保存在 `error.responseData`，
+包括服务端实际返回的 `code`、`traceId`、`details` 和 `debug`。
 
 错误类型包括：
 
@@ -334,6 +336,18 @@ const promise = gzFetch<UserDetail>({
 controller.abort();
 await promise;
 ```
+
+### Debug 抽屉
+
+在应用根部挂载下节的 `GzFetchFeedbackProvider`。当页面 URL 带有 `showDebug=1`，
+或 `localStorage.getItem('showDebug') === '1'` 时，带有对象类型 `debug` 的非 2xx、
+非 401 HTTP 错误在抽屉中展示一次。开关关闭、响应缺少有效的 `debug`，或应用未挂载
+Provider 时使用普通提示。`showErrorMessage: false` 同时关闭普通提示和 Debug 抽屉。
+
+每条记录按其 `debug` 对象的实际字段生成页签，默认选中首项。字符串保留换行，
+对象和数组按 JSON 展示。可复制当前字段或完整响应，空对象显示“暂无调试字段”。
+纯 Axios 项目可从同一 `/fetch` 入口导入 `GzDebugFeedbackProvider` 和
+`reportDebugError`，在已有的非 2xx、非 401 错误处理处复用抽屉。
 
 ## HTTP 401 统一处理
 

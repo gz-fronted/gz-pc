@@ -3,7 +3,9 @@ export { configureGzFetch, gzFetch } from './default-client';
 export { GzFetchError, getResponseMessage, toGzFetchError } from './error';
 export { default as GzFetchFeedbackProvider } from './GzFetchFeedbackProvider';
 export { default as GzFetchUnauthorizedModal } from './GzFetchUnauthorizedModal';
+export { GzDebugFeedbackProvider, reportDebugError } from './feedback';
 export type { GzFetchErrorOptions, GzFetchErrorType } from './error';
+export type { DebugFeedbackInput, DebugInfo } from './feedback';
 export type {
   CreateGzFetchOptions,
   GzErrorContext,

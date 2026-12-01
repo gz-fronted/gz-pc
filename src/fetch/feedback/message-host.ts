@@ -1,10 +1,11 @@
 import { message } from 'gz-ui-web';
 
 type FeedbackHostId = symbol;
-type ShowErrorMessage = (content: string) => void;
+type ShowFeedbackMessage = (content: string) => void;
 
 interface FeedbackHost {
-  showErrorMessage: ShowErrorMessage;
+  showErrorMessage: ShowFeedbackMessage;
+  showSuccessMessage?: ShowFeedbackMessage;
 }
 
 const feedbackHosts = new Map<FeedbackHostId, FeedbackHost>();
@@ -28,7 +29,7 @@ export const registerFeedbackHost = (
   };
 };
 
-export const showFetchErrorMessage = (content: string): void => {
+export const showFeedbackErrorMessage = (content: string): void => {
   const activeHost =
     activeHostId === undefined ? undefined : feedbackHosts.get(activeHostId);
   if (activeHost) {
@@ -39,7 +40,18 @@ export const showFetchErrorMessage = (content: string): void => {
   message.error(content);
 };
 
-export const resetFeedbackManagerForTests = (): void => {
+export const showFeedbackSuccessMessage = (content: string): void => {
+  const activeHost =
+    activeHostId === undefined ? undefined : feedbackHosts.get(activeHostId);
+  if (activeHost?.showSuccessMessage) {
+    activeHost.showSuccessMessage(content);
+    return;
+  }
+
+  message.success(content);
+};
+
+export const resetFeedbackMessageHostForTests = (): void => {
   feedbackHosts.clear();
   activeHostId = undefined;
 };

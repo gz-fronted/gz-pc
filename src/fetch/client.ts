@@ -2,7 +2,11 @@ import axios, { AxiosHeaders } from 'axios';
 import type { AxiosRequestConfig, AxiosResponse } from 'axios';
 
 import { toGzFetchError } from './error';
-import { showFetchErrorMessage } from './feedback';
+import { showFeedbackErrorMessage } from './feedback/message-host';
+import {
+  getResponseDebugInfo,
+  reportDebugError,
+} from './feedback/report-debug-error';
 import {
   runErrorMiddlewares,
   runRequestMiddlewares,
@@ -136,7 +140,21 @@ export function createGzFetch(
         error.type !== 'CANCELED_ERROR' &&
         !shouldHandleUnauthorized
       ) {
-        showFetchErrorMessage(error.message);
+        const handledByDrawer =
+          error.type === 'HTTP_ERROR' &&
+          error.status !== undefined &&
+          error.status !== 401 &&
+          !DEFAULT_VALIDATE_STATUS(error.status) &&
+          reportDebugError({
+            debug: getResponseDebugInfo(error.responseData),
+            message: error.message,
+            method: currentConfig.method,
+            responseData: error.responseData,
+            url: currentConfig.url,
+          });
+        if (!handledByDrawer) {
+          showFeedbackErrorMessage(error.message);
+        }
       }
 
       throw error;

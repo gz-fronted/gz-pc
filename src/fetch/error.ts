@@ -31,12 +31,21 @@ export class GzFetchError extends Error {
 }
 
 export function getResponseMessage(data: unknown): string | undefined {
-  if (typeof data !== 'object' || data === null || !('msg' in data)) {
+  if (typeof data !== 'object' || data === null) {
     return undefined;
   }
 
-  const { msg } = data;
-  return typeof msg === 'string' && msg.length > 0 ? msg : undefined;
+  if ('msg' in data && typeof data.msg === 'string' && data.msg.trim()) {
+    return data.msg;
+  }
+  if (
+    'message' in data &&
+    typeof data.message === 'string' &&
+    data.message.trim()
+  ) {
+    return data.message;
+  }
+  return undefined;
 }
 
 const DEFAULT_HTTP_ERROR_MESSAGE = '请求失败，请稍后重试';

@@ -6,7 +6,7 @@ import axios, {
   type CreateAxiosDefaults,
 } from 'axios';
 import type * as AxiosModule from 'axios';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   configureGzFetch,
@@ -16,6 +16,11 @@ import {
   type GzFetchMiddleware,
   type GzRequestHeaders,
 } from '@gz-fronted/gz-pc/fetch';
+import {
+  getDebugDrawerSnapshot,
+  registerDebugDrawerHost,
+  resetDebugDrawerForTests,
+} from '../../src/fetch/feedback/debug-store';
 import {
   getUnauthorizedSnapshot,
   resetUnauthorizedManagerForTests,
@@ -81,7 +86,12 @@ beforeEach(() => {
   mocks.create.mockReset();
   mocks.messageError.mockReset();
   mocks.create.mockReturnValue({ request: mocks.request });
+  resetDebugDrawerForTests();
   resetUnauthorizedManagerForTests();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe('createGzFetch', () => {
@@ -431,7 +441,7 @@ describe('createGzFetch', () => {
     expect(mocks.messageError).not.toHaveBeenCalled();
   });
 
-  it('uses only a non-empty msg from an HTTP error body', async () => {
+  it('prefers a valid legacy msg when both messages are present', async () => {
     const responseData = {
       msg: '保存失败',
       message: 'must not win',
@@ -450,8 +460,213 @@ describe('createGzFetch', () => {
     expect(mocks.messageError).toHaveBeenCalledWith('保存失败');
   });
 
-  it('uses the default HTTP message when msg is absent', async () => {
-    mocks.request.mockRejectedValue(responseError(400, { message: 'ignored' }));
+  it('shows debug feedback when the URL switch is enabled', async () => {
+    const hostId = Symbol('debug-host');
+    registerDebugDrawerHost(hostId);
+    vi.stubGlobal('window', {
+      location: { search: '?showDebug=1' },
+      localStorage: { getItem: vi.fn(() => null) },
+    });
+    const debug = {
+      request: { method: 'POST', uri: '/save' },
+      stackTrace: 'example.StackTrace',
+      mdc: { traceId: 'trace-1' },
+    };
+    const responseData = {
+      code: '50001',
+      message: '数据库异常',
+      traceId: 'trace-1',
+      debug,
+    };
+    mocks.request.mockRejectedValue(responseError(500, responseData));
+
+    await expect(
+      createGzFetch()({ url: '/save', method: 'POST' }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getDebugDrawerSnapshot()).toMatchObject({
+      activeHostId: hostId,
+      open: true,
+      errors: [
+        {
+          debug,
+          message: '数据库异常',
+          method: 'POST',
+          responseData,
+          url: '/save',
+        },
+      ],
+    });
+    expect(mocks.messageError).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the ordinary message when no debug drawer host exists', async () => {
+    vi.stubGlobal('window', {
+      location: { search: '?showDebug=1' },
+      localStorage: { getItem: vi.fn(() => null) },
+    });
+    mocks.request.mockRejectedValue(
+      responseError(400, { msg: '保存失败', debug: { request: {} } }),
+    );
+
+    await expect(
+      createGzFetch()({ url: '/save', method: 'POST' }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).toHaveBeenCalledWith('保存失败');
+  });
+
+  it('shows debug feedback when the localStorage switch is enabled', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    const getItem = vi.fn((key: string) => (key === 'showDebug' ? '1' : null));
+    vi.stubGlobal('window', {
+      location: { search: '' },
+      localStorage: { getItem },
+    });
+    mocks.request.mockRejectedValue(
+      responseError(403, { msg: '删除失败', debug: { request: '{}' } }),
+    );
+
+    await expect(
+      createGzFetch()({ url: '/delete', method: 'DELETE' }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getItem).toHaveBeenCalledWith('showDebug');
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(1);
+    expect(mocks.messageError).not.toHaveBeenCalled();
+  });
+
+  it('keeps the ordinary message when debug exists but the switch is off', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    vi.stubGlobal('window', {
+      location: { search: '' },
+      localStorage: { getItem: vi.fn(() => null) },
+    });
+    mocks.request.mockRejectedValue(
+      responseError(400, { msg: '业务失败', debug: { mdc: {} } }),
+    );
+
+    await expect(
+      createGzFetch()({ url: '/business', method: 'POST' }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).toHaveBeenCalledWith('业务失败');
+  });
+
+  it('keeps the ordinary message when the switch is on but debug is absent', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    vi.stubGlobal('window', {
+      location: { search: '?showDebug=1' },
+      localStorage: { getItem: vi.fn(() => null) },
+    });
+    mocks.request.mockRejectedValue(responseError(400, { msg: '业务失败' }));
+
+    await expect(
+      createGzFetch()({ url: '/business', method: 'POST' }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).toHaveBeenCalledWith('业务失败');
+  });
+
+  it('keeps 401 in the unauthorized flow even when debug is enabled', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    vi.stubGlobal('window', {
+      location: { search: '?showDebug=1' },
+      localStorage: { getItem: vi.fn(() => null) },
+    });
+    mocks.request.mockRejectedValue(
+      responseError(401, { msg: '认证失效', debug: { stackTrace: 'secret' } }),
+    );
+
+    await expect(
+      createGzFetch({ unauthorized: { enabled: true } })({
+        url: '/protected',
+        method: 'GET',
+      }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getUnauthorizedSnapshot().phase).toBe('open');
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).not.toHaveBeenCalled();
+  });
+
+  it('does not create debug feedback when showErrorMessage is false', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    vi.stubGlobal('window', {
+      location: { search: '?showDebug=1' },
+      localStorage: { getItem: vi.fn(() => null) },
+    });
+    mocks.request.mockRejectedValue(
+      responseError(400, { msg: '静默失败', debug: {} }),
+    );
+
+    await expect(
+      createGzFetch()({
+        url: '/silent',
+        method: 'GET',
+        showErrorMessage: false,
+      }),
+    ).rejects.toBeInstanceOf(GzFetchError);
+
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).not.toHaveBeenCalled();
+  });
+
+  it('returns a 2xx business response with debug to the caller', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    vi.stubGlobal('window', { location: { search: '?showDebug=1' } });
+    const data = { code: '40001', message: '余额不足', debug: { balance: 0 } };
+    mocks.request.mockResolvedValue({ data, status: 200, headers: {} });
+    await expect(
+      createGzFetch()({ url: '/order', method: 'GET' }),
+    ).resolves.toBe(data);
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).not.toHaveBeenCalled();
+  });
+
+  it('shows the new business message and preserves the complete HTTP error', async () => {
+    const responseData = {
+      code: '40001',
+      message: '余额不足',
+      traceId: 'trace-1',
+      details: { accountId: 'A001', balance: 10 },
+    };
+    mocks.request.mockRejectedValue(responseError(400, responseData));
+    await expect(
+      createGzFetch()({ url: '/order', method: 'POST' }),
+    ).rejects.toMatchObject({
+      status: 400,
+      message: '余额不足',
+      responseData,
+    });
+    expect(mocks.messageError).toHaveBeenCalledOnce();
+    expect(mocks.messageError).toHaveBeenCalledWith('余额不足');
+  });
+
+  it('uses ordinary feedback for a 2xx status rejected by custom validateStatus', async () => {
+    registerDebugDrawerHost(Symbol('debug-host'));
+    vi.stubGlobal('window', { location: { search: '?showDebug=1' } });
+    mocks.request.mockRejectedValue(
+      responseError(202, { message: '尚未完成', debug: { progress: 0 } }),
+    );
+    const client = createGzFetch({
+      validateStatus: (status) => status === 200,
+    });
+    await expect(client({ url: '/job', method: 'GET' })).rejects.toMatchObject({
+      status: 202,
+      message: '尚未完成',
+    });
+    expect(getDebugDrawerSnapshot().errors).toHaveLength(0);
+    expect(mocks.messageError).toHaveBeenCalledWith('尚未完成');
+  });
+
+  it('uses the default HTTP message when neither field has displayable text', async () => {
+    mocks.request.mockRejectedValue(
+      responseError(400, { msg: ' ', message: null }),
+    );
 
     await expect(
       createGzFetch()({ url: '/bad', method: 'GET' }),

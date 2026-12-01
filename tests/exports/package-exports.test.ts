@@ -34,6 +34,7 @@ describe('package exports', () => {
     expect(manifest.sideEffects).toBe(false);
 
     expect(manifest.exports['.']).toBeUndefined();
+    expect(manifest.exports['./feedback']).toBeUndefined();
 
     for (const subpath of ['./fetch', './hooks', './utils']) {
       const target = manifest.exports[subpath];

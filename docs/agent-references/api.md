@@ -51,6 +51,12 @@ gzFetch<void, { id: number }>({
 保留 `status` 和 `responseData`。如需覆盖成功状态范围，只能在应用初始化层通过
 `configureGzFetch({ validateStatus })` 配置。
 
+HTTP 错误提示优先读取有效字符串 `msg`，其次读取 `message`，两个字段均缺失或无效时使用默认文案。
+服务端返回的 `code`、`traceId`、`details`、`debug` 可从完整的 `error.responseData` 读取。
+已挂载 `GzFetchFeedbackProvider` 时，URL 参数 `showDebug=1` 或同名 localStorage 值 `'1'`
+会为带有对象类型 `debug` 的非 2xx、非 401 HTTP 错误开启调试抽屉。抽屉按每条记录的
+实际字段生成页签。`showErrorMessage: false` 同时关闭普通提示和调试抽屉。
+
 HTTP 401 统一弹窗和登录跳转默认关闭。业务项目需要该能力时，只能在应用初始化层通过
 `configureGzFetch({ unauthorized: { enabled: true } })` 显式开启，并在应用根部的
 gz-ui-web `ConfigProvider` 内挂载一次 `GzFetchFeedbackProvider`。该 Provider 同时承载
