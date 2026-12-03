@@ -524,7 +524,7 @@ const DebugErrorDrawer: FC = () => {
         <main
           aria-label='Debug Error 详情'
           style={{
-            flex: '1 1 auto',
+            flex: '1 1 0%',
             minHeight: 0,
             minWidth: 0,
             overflow: 'hidden',
