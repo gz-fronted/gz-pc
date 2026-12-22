@@ -567,6 +567,31 @@ npm install ../gz-pc/gz-fronted-gz-pc-0.1.0.tgz
 也可以在联调期间使用业务项目支持的 workspace 或本地 `file:` 依赖。发布前建议
 优先用 tarball 验证，因为它与 npm 实际安装内容最接近。
 
+## 自动发布（npm Trusted Publishing）
+
+仓库已接入 `.github/workflows/release.yml` 与 `scripts/release.mjs`，通过 GitHub Actions OIDC 免密发布到 npmjs.org，无需保存 npm token 或手工输入 OTP。
+
+**首次配置（只需在 npmjs.org 做一次）**：
+
+在 npmjs.org 的 `@gz-fronted/gz-pc` 包 `Settings -> Trusted Publisher` 中添加 GitHub Actions 信任发布者：
+
+- **Organization or user**：`gz-fronted`
+- **Repository**：`gz-pc`
+- **Workflow filename**：`release.yml`
+- **Environment name**：留空
+
+**日常发版步骤**：
+
+1. 更新版本号（如 `npm version 0.2.1 --no-git-tag-version` 或 `npm version 0.2.1-beta.0 --no-git-tag-version`）并提交合并。
+2. 推送与 `package.json` 版本一致的 `v` 前缀 tag：
+
+```bash
+git tag v0.2.1
+git push origin v0.2.1
+```
+
+GitHub Actions 会自动执行 `lint`、`typecheck`、`test`、`build`、`verify:exports`、打包校验、发布到 npmjs.org（稳定版自动发布到 `latest`，预发布版如 `0.2.1-beta.0` 自动发布到 `beta` 而不覆盖 `latest`）并比对 `sha512` 完整性。
+
 ## 提交规范
 
 项目使用 Husky、lint-staged、Commitlint 和 Conventional Commits。安装依赖时
